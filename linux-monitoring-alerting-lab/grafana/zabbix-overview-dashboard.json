@@ -1,0 +1,49 @@
+{
+  "title": "Linux Fleet Overview (Zabbix)",
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "refresh": "1m",
+  "panels": [
+    {
+      "id": 1,
+      "title": "CPU Utilization by Host",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "datasource": { "type": "alexanderzobnin-zabbix-datasource", "uid": "zabbix" },
+      "targets": [
+        { "group": "Linux servers", "item": "CPU utilization", "application": "" }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Memory Available (%) by Host",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "datasource": { "type": "alexanderzobnin-zabbix-datasource", "uid": "zabbix" },
+      "targets": [
+        { "group": "Linux servers", "item": "Memory utilization", "application": "" }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Disk Usage % (/ and /var) by Host",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "datasource": { "type": "alexanderzobnin-zabbix-datasource", "uid": "zabbix" },
+      "targets": [
+        { "group": "Linux servers", "item": "Disk usage /", "application": "" },
+        { "group": "Linux servers", "item": "Disk usage /var", "application": "" }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Active Problems",
+      "type": "table",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "datasource": { "type": "alexanderzobnin-zabbix-datasource", "uid": "zabbix" },
+      "targets": [
+        { "queryType": "Problems", "group": "Linux servers" }
+      ]
+    }
+  ]
+}
