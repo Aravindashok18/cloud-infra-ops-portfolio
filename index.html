@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Why the disk kept filling up | Linux monitoring lab</title>
+<meta name="description" content="Simulates a Linux server's /var disk under two log rotation policies and checks it against the lab's real Zabbix alert rules.">
+<style>
+:root{--bg:#f5f4f0;--card:#fff;--ink:#1d1f24;--mute:#5d616b;--line:#dcd9d0;--old:#b3421a;--new:#1c6a8c;--bad:#b3261a;--badbg:#fbe8e4;--ok:#1d6b45;--okbg:#e4f1e9}
+@media (prefers-color-scheme:dark){:root{--bg:#131417;--card:#1c1e23;--ink:#eceae4;--mute:#a4a7b0;--line:#33363e;--old:#ff9a6b;--new:#7cc4e6;--bad:#ff9c8f;--badbg:#3b1d19;--ok:#79d3a2;--okbg:#182f23}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:28px 18px 56px}
+h1{font-size:clamp(28px,5vw,42px);line-height:1.1;letter-spacing:-.02em;margin:0 0 10px}
+h2{font-size:19px;margin:0 0 12px}
+p{margin:0 0 12px;max-width:66ch}a{color:var(--new)}
+.links{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;margin:0 0 16px}
+.sl{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
+.sl label{display:block;font-weight:600;font-size:15px}
+.sl output{float:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:28px;accent-color:var(--new);margin:4px 0 0}
+:focus-visible{outline:3px solid var(--new);outline-offset:2px}
+.res{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));margin-top:14px}
+.r{border-radius:8px;padding:12px 14px;background:var(--okbg)}
+.r.bad{background:var(--badbg)}
+.r b{display:block}.r .v{color:var(--ok);font-weight:650}.r.bad .v{color:var(--bad)}
+.k{display:inline-block;width:22px;height:0;border-top:4px solid;vertical-align:middle;margin-right:7px}
+svg{width:100%;height:auto;display:block}svg text{fill:var(--mute);font:12px ui-sans-serif,system-ui,sans-serif}
+.svc{display:flex;gap:10px 22px;flex-wrap:wrap}
+.svc label{display:flex;gap:9px;align-items:center;cursor:pointer;min-height:32px}
+.svc input{width:21px;height:21px;accent-color:var(--bad)}
+.al{list-style:none;margin:12px 0 0;padding:0}
+.al li{padding:9px 12px;border-radius:8px;background:var(--badbg);margin-top:8px}
+.al li.none{background:var(--okbg)}
+.al code,pre{font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.al code{display:block;color:var(--mute)}
+.note{color:var(--mute);font-size:15px}
+</style>
+</head>
+<body>
+<main>
+<h1>Why the disk kept filling up</h1>
+<p>In my monitoring lab, one server kept raising a disk-full alert every few days. The cause was a log that only rotated once a week. This page simulates that server for 28 days and checks it against the lab's own Zabbix alert rules.</p>
+<nav class="links" aria-label="Project links">
+<a href="https://github.com/Aravindashok18/cloud-infra-ops-portfolio/tree/main/linux-monitoring-alerting-lab">Code on GitHub</a>
+<a href="https://github.com/Aravindashok18/cloud-infra-ops-portfolio/blob/main/linux-monitoring-alerting-lab/zabbix/templates/linux-host-template.yaml">Zabbix alert rules</a>
+<a href="https://github.com/Aravindashok18/cloud-infra-ops-portfolio/blob/main/linux-monitoring-alerting-lab/runbook-disk-full-alert.md">Runbook</a>
+</nav>
+
+<section class="card" aria-labelledby="h1a">
+<h2 id="h1a">Space used on /var</h2>
+<div class="sl">
+<label>Normal log per day <output id="o-n"></output><input id="n" type="range" min="20" max="400" step="10" value="120"></label>
+<label>Log per day during the outage <output id="o-b"></output><input id="b" type="range" min="0.5" max="8" step="0.5" value="4"></label>
+<label>Length of the outage <output id="o-d"></output><input id="d" type="range" min="0" max="5" step="1" value="2"></label>
+</div>
+<div id="chart" style="margin-top:16px"></div>
+<div class="res" id="res" role="status" aria-live="polite"></div>
+</section>
+
+<section class="card" aria-labelledby="h2a">
+<h2 id="h2a">Stop a service</h2>
+<p>Each service has its own rule in the same file. Stop one to see the alert it raises.</p>
+<div class="svc" id="svc"></div>
+<ul class="al" id="alerts" aria-live="polite"></ul>
+</section>
+
+<section>
+<h2>How the simulation works</h2>
+<p class="note">The disk is 20 GB with 8 GB already in use. Log rotation runs once a day at midnight, as it does by default on Ubuntu. The old policy rotates every seventh day and keeps four full-size copies. The new one rotates every night and keeps 14 copies. All but the newest copy are compressed to a tenth of their size. The outage starts on day 15. These are simulated numbers, not readings from a live server. The alert limits come straight from the lab's Zabbix file.</p>
+</section>
+</main>
+<script src="js-yaml.min.js"></script>
+<script>
+const $=s=>document.querySelector(s),DISK=20480,BASE=8192,DAYS=28,START=14;
+const esc=s=>s.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+let triggers=[];
+const SVC=[["nginx","Nginx"],["mysqld","MySQL"],["sshd","SSH"]];
+$("#svc").innerHTML=SVC.map(([p,n])=>`<label><input type="checkbox" value="${p}">Stop ${n}</label>`).join("");
+// last(/template/item)>85  ->  {item, op, limit}
+function parse(expr){const m=expr.match(/^(last|min|max)\(\/[^/]+\/(.+?)(?:,(\d+m))?\)([<>=])(\d+)$/);return m&&{fn:m[1],item:m[2],op:m[4],limit:+m[5]}}
+const hit=(r,v)=>r.op===">"?v>r.limit:r.op==="<"?v<r.limit:v===r.limit;
+function sim(policy,normal,burst,len){
+  let live=0,old=[],out=[];
+  for(let h=0;h<=DAYS*24;h++){
+    const day=Math.floor(h/24);
+    if(h&&h%24===0&&(policy==="old"?day%7===0:live>0)){old.unshift(live);old=old.slice(0,policy==="old"?4:14);live=0}
+    const kept=old.reduce((s,x,i)=>s+(policy==="new"&&i>0?x*.1:x),0);
+    out.push(Math.min(100,(BASE+live+kept)/DISK*100));
+    live+=(day>=START&&day<START+len?burst:normal)/24;
+  }
+  return out;
+}
+function when(h){const d=Math.floor(h/24)+1;return `day ${d}, ${String(h%24).padStart(2,"0")}:00`}
+function draw(){
+  const n=+$("#n").value,b=+$("#b").value*1024,d=+$("#d").value;
+  $("#o-n").textContent=n+" MB";$("#o-b").textContent=$("#b").value+" GB";$("#o-d").textContent=d===1?"1 day":d+" days";
+  const rule=triggers.find(t=>t.rule.item.startsWith("vfs.fs.size[/var")).rule;
+  const A=sim("old",n,b,d),B=sim("new",n,b,d),W=Math.max(340,Math.min(960,$("#chart").clientWidth||700)),H=W<520?260:300,L=40,R=10,T=14,Bm=30;
+  const x=h=>L+h/(DAYS*24)*(W-L-R),y=v=>T+(100-v)/100*(H-T-Bm);
+  const line=a=>a.map((v,i)=>(i?"L":"M")+x(i).toFixed(1)+" "+y(v).toFixed(1)).join("");
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Disk use over 28 days for the old and new log rotation policies">`;
+  if(d)s+=`<rect x="${x(START*24)}" y="${T}" width="${x((START+d)*24)-x(START*24)}" height="${H-T-Bm}" fill="var(--mute)" opacity=".14"/><text x="${x(START*24)-6}" y="${y(4)}" text-anchor="end">Outage</text>`;
+  for(const v of [0,25,50,75,100])s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${v}%</text>`;
+  for(const k of [1,8,15,22])s+=`<text x="${x((k-1)*24)}" y="${H-9}">Day ${k}</text>`;
+  s+=`<line x1="${L}" x2="${W-R}" y1="${y(rule.limit)}" y2="${y(rule.limit)}" stroke="var(--bad)" stroke-width="2" stroke-dasharray="6 5"/><text x="${L+6}" y="${y(rule.limit)-6}" style="fill:var(--bad);font-weight:600">Alert above ${rule.limit}%</text>`;
+  s+=`<path d="${line(B)}" fill="none" stroke="var(--new)" stroke-width="2.6"/><path d="${line(A)}" fill="none" stroke="var(--old)" stroke-width="2.6"/></svg>`;
+  $("#chart").innerHTML=s;
+  $("#res").innerHTML=[["Before: weekly rotation",A,"--old"],["After: daily rotation",B,"--new"]].map(([name,a,c])=>{
+    const f=a.findIndex(v=>hit(rule,v)),p=Math.max(...a);
+    return `<div class="r${f<0?"":" bad"}"><b><span class="k" style="border-color:var(${c})"></span>${name}</b><span class="v">${f<0?"No alert":"Alert on "+when(f)}</span><br>Highest use: ${p>=100?"100%, disk full":p.toFixed(0)+"%"}</div>`}).join("");
+}
+function services(){
+  const down=[...document.querySelectorAll("#svc input:checked")].map(i=>i.value);
+  const fired=triggers.filter(t=>{const m=t.rule.item.match(/^proc\.num\[(\w+)\]$/);return m&&hit(t.rule,down.includes(m[1])?0:2)});
+  $("#alerts").innerHTML=fired.length?fired.map(t=>`<li><b>${esc(t.name.replace(" on {HOST.NAME}"," on node2"))}</b> (severity: ${esc(t.priority.toLowerCase())})<code>${esc(t.expression)}</code></li>`).join(""):'<li class="none">All three services are running. No alerts.</li>';
+}
+fetch("linux-host-template.yaml").then(r=>{if(!r.ok)throw Error(r.status);return r.text()}).then(t=>{
+  (function walk(o){if(Array.isArray(o))o.forEach(walk);else if(o&&typeof o==="object")for(const[k,v]of Object.entries(o)){if(k==="triggers")v.forEach(q=>{const rule=parse(q.expression);if(rule)triggers.push({...q,rule})});else walk(v)}})(jsyaml.load(t));
+  ["n","b","d"].forEach(i=>$("#"+i).addEventListener("input",draw));
+  $("#svc").addEventListener("change",services);addEventListener("resize",draw);
+  draw();services();
+}).catch(e=>{console.error(e);$("#chart").innerHTML="<p>The alert rules couldn't load. Reload the page, or read them on GitHub.</p>"});
+</script>
+</body>
+</html>

@@ -1,0 +1,66 @@
+zabbix_export:
+  version: '6.4'
+  templates:
+    - uuid: 5f6c2b0a1e2d4a3c9b8e7f6a5d4c3b2a
+      template: 'Linux Host Monitoring - Portfolio Lab'
+      name: 'Linux Host Monitoring - Portfolio Lab'
+      groups:
+        - name: 'Linux servers'
+      items:
+        - name: 'CPU utilization'
+          key: 'system.cpu.util[,,avg1]'
+          type: ZABBIX_ACTIVE
+          value_type: FLOAT
+          delay: 1m
+        - name: 'Memory utilization'
+          key: 'vm.memory.size[pavailable]'
+          type: ZABBIX_ACTIVE
+          value_type: FLOAT
+          delay: 1m
+        - name: 'Disk usage /'
+          key: 'vfs.fs.size[/,pused]'
+          type: ZABBIX_ACTIVE
+          value_type: FLOAT
+          delay: 5m
+        - name: 'Disk usage /var'
+          key: 'vfs.fs.size[/var,pused]'
+          type: ZABBIX_ACTIVE
+          value_type: FLOAT
+          delay: 5m
+        - name: 'nginx process count'
+          key: 'proc.num[nginx]'
+          type: ZABBIX_ACTIVE
+          value_type: UNSIGNED
+          delay: 1m
+        - name: 'mysql process count'
+          key: 'proc.num[mysqld]'
+          type: ZABBIX_ACTIVE
+          value_type: UNSIGNED
+          delay: 1m
+        - name: 'sshd process count'
+          key: 'proc.num[sshd]'
+          type: ZABBIX_ACTIVE
+          value_type: UNSIGNED
+          delay: 1m
+      triggers:
+        - name: 'High CPU utilization on {HOST.NAME} (>85% for 5m)'
+          expression: 'min(/Linux Host Monitoring - Portfolio Lab/system.cpu.util[,,avg1],5m)>85'
+          priority: HIGH
+        - name: 'Low available memory on {HOST.NAME} (<10% for 5m)'
+          expression: 'max(/Linux Host Monitoring - Portfolio Lab/vm.memory.size[pavailable],5m)<10'
+          priority: HIGH
+        - name: 'Disk usage on / above 85% on {HOST.NAME}'
+          expression: 'last(/Linux Host Monitoring - Portfolio Lab/vfs.fs.size[/,pused])>85'
+          priority: HIGH
+        - name: 'Disk usage on /var above 85% on {HOST.NAME}'
+          expression: 'last(/Linux Host Monitoring - Portfolio Lab/vfs.fs.size[/var,pused])>85'
+          priority: HIGH
+        - name: 'nginx is not running on {HOST.NAME}'
+          expression: 'last(/Linux Host Monitoring - Portfolio Lab/proc.num[nginx])=0'
+          priority: DISASTER
+        - name: 'mysql is not running on {HOST.NAME}'
+          expression: 'last(/Linux Host Monitoring - Portfolio Lab/proc.num[mysqld])=0'
+          priority: DISASTER
+        - name: 'sshd is not running on {HOST.NAME}'
+          expression: 'last(/Linux Host Monitoring - Portfolio Lab/proc.num[sshd])=0'
+          priority: DISASTER
