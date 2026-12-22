@@ -10,7 +10,7 @@ LOGROTATE_CONF="/etc/logrotate.d/app"
 cat > "$LOGROTATE_CONF" <<EOF
 ${APP_LOG_PATH} {
     daily
-    size 100M
+    maxsize 100M
     rotate 14
     compress
     delaycompress
